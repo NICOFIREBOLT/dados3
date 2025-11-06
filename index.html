@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Comparador de Nomes — GEAP x PAGOS</title>
+  <style>
+    :root{
+      --bg:#0f1220; --card:#171a2b; --ink:#e7e9ff; --muted:#aab0d6; --accent:#6ee7b7; --accent-2:#34d399;
+      --danger:#f87171; --border:#262b45; --focus:#93c5fd;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font:14px/1.45 system-ui,Segoe UI,Roboto,Helvetica,Arial; background:linear-gradient(180deg,#0e1020,#0b0f1a 50%,#0a0d17); color:var(--ink)}
+    .wrap{max-width:1100px;margin:32px auto;padding:0 16px}
+    .title{font-size:clamp(20px,2.6vw,32px);font-weight:800;letter-spacing:.2px;margin:0 0 18px}
+    .subtitle{color:var(--muted);margin:6px 0 22px}
+    .grid{display:grid;grid-template-columns:1fr;gap:14px}
+    @media(min-width:920px){.grid{grid-template-columns:1fr 1fr}}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px 14px 12px;box-shadow:0 10px 30px rgba(0,0,0,.22)}
+    .card h3{margin:4px 0 10px;font-size:16px}
+    textarea{width:100%;min-height:200px;background:#0c0f1d;border:1px solid var(--border);color:var(--ink);padding:12px;border-radius:12px;resize:vertical}
+    textarea::placeholder{color:#7880b0}
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+    .btn{appearance:none;border:1px solid var(--border);background:#11152a;color:var(--ink);padding:10px 14px;border-radius:12px;font-weight:700;cursor:pointer}
+    .btn:hover{background:#151a33}
+    .btn-primary{background:var(--accent-2);border-color:transparent;color:#062b1f}
+    .btn-primary:hover{filter:brightness(1.02)}
+    .btn-danger{background:#2a1315;border-color:#3c1a1e;color:#ffd7d7}
+    .pill{display:inline-flex;align-items:center;gap:8px;background:#0e142a;border:1px solid var(--border);padding:8px 10px;border-radius:999px;color:var(--muted)}
+    input[type="checkbox"]{width:18px;height:18px}
+    .results{margin-top:16px}
+    .stats{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+    .stat{background:#0c1022;border:1px solid var(--border);border-radius:999px;padding:6px 10px;color:var(--muted)}
+    .filter{display:flex;gap:8px;align-items:center}
+    .filter input{flex:1;min-width:140px;background:#0b0f1e;border:1px solid var(--border);color:var(--ink);padding:10px 12px;border-radius:12px}
+    ul.list{list-style:none;margin:12px 0 0;padding:0;background:#0b0f1e;border:1px solid var(--border);border-radius:12px;max-height:420px;overflow:auto}
+    ul.list li{padding:10px 12px;border-bottom:1px solid #101733}
+    ul.list li:last-child{border-bottom:none}
+    .empty{color:#93a0d1; padding:14px 0}
+    .footer{margin:26px 0 40px;color:#7f86b3}
+    .kbd{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",Menlo,monospace; background:#0d1226;border:1px solid #19204a;padding:2px 6px;border-radius:6px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1 class="title">Comparador de Nomes — GEAP x PAGOS</h1>
+    <p class="subtitle">Cole as listas com <b>nome e sobrenome</b> (um por linha). A ferramenta compara <b>independente</b> de acento, maiúsculas/minúsculas e espaços extras, e mostra as <b>correspondências exatas</b> (nome + sobrenome iguais) no painel C.</p>
+
+    <div class="grid">
+      <div class="card">
+        <h3>🧾 Painel GEAP (Coluna de Nomes)</h3>
+        <textarea id="geap" placeholder="Ex:\nManoel da Silva\nJosé Carlos Souza\nMaria Eduarda Pereira\n..."></textarea>
+        <div class="row">
+          <label class="pill"><input id="dedupeGeap" type="checkbox" checked> Remover duplicados</label>
+        </div>
+      </div>
+      <div class="card">
+        <h3>💸 Painel PAGOS (Coluna de Nomes)</h3>
+        <textarea id="pagos" placeholder="Ex:\nMANOEL DA SILVA\nMaria Eduarda   Pereira\nJosé  Carlos Souza\n..."></textarea>
+        <div class="row">
+          <label class="pill"><input id="dedupePagos" type="checkbox" checked> Remover duplicados</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="row" style="justify-content:space-between">
+        <div class="row">
+          <label class="pill"><input id="requireTwoTokens" type="checkbox" checked> Exigir <b>nome + sobrenome</b> (mín. 2 palavras)</label>
+          <label class="pill"><input id="trimParticles" type="checkbox"> Ignorar partículas (de/da/dos/das/do)</label>
+        </div>
+        <div class="row">
+          <button class="btn" id="btnClear">Limpar</button>
+          <button class="btn-primary btn" id="btnRun">Encontrar correspondências</button>
+        </div>
+      </div>
+
+      <div class="results">
+        <div class="stats" id="stats" hidden>
+          <span class="stat" id="statGeap">GEAP: 0</span>
+          <span class="stat" id="statPagos">PAGOS: 0</span>
+          <span class="stat" id="statInter">Correspondências: 0</span>
+        </div>
+        <div class="row filter">
+          <input id="filter" placeholder="Filtrar resultado (ex.: 'silva', 'maria')" />
+          <button class="btn" id="btnCopy">Copiar</button>
+          <button class="btn" id="btnCsv">Baixar CSV</button>
+        </div>
+        <ul class="list" id="resultList"><li class="empty">Resultados aparecerão aqui após a comparação.</li></ul>
+      </div>
+    </div>
+
+    <p class="footer">Dica: cole dados direto do Excel/CSV. A normalização remove acentos e padroniza espaços. Para filtrar, use <span class="kbd">Ctrl/⌘ + F</span> ou o campo de busca acima.</p>
+  </div>
+
+  <script>
+    const $ = (sel)=>document.querySelector(sel);
+    const $$ = (sel)=>Array.from(document.querySelectorAll(sel));
+
+    function stripAccents(s){
+      return (s||"").normalize("NFD").replace(/\p{Diacritic}+/gu, "");
+    }
+    function normFullName(s,{trimParticles=false}={}){
+      if(!s) return "";
+      let t = stripAccents(String(s)).toLowerCase().trim();
+      // troca múltiplos espaços por 1
+      t = t.replace(/\s+/g,' ');
+      if(trimParticles){
+        const parts = t.split(' ').filter(p=>!['de','da','do','das','dos','e'].includes(p));
+        t = parts.join(' ');
+      }
+      return t;
+    }
+    function toList(text){
+      return text.split(/\r?\n/).map(v=>v.trim()).filter(v=>v);
+    }
+    function dedupeKeepFirst(arr){
+      const seen = new Set();
+      const out = [];
+      for(const v of arr){ if(!seen.has(v)){ seen.add(v); out.push(v); } }
+      return out;
+    }
+
+    function parsePanel(text, {dedupe, requireTwoTokens, trimParticles}){
+      const raw = toList(text);
+      const map = new Map(); // norm -> original (primeira ocorrência)
+      for(const line of raw){
+        const norm = normFullName(line,{trimParticles});
+        if(!norm) continue;
+        if(requireTwoTokens && norm.split(' ').filter(Boolean).length < 2) continue;
+        if(!map.has(norm)) map.set(norm, line);
+        else if(!dedupe) { // permite repetidos
+          map.set(norm, map.get(norm));
+        }
+      }
+      return map;
+    }
+
+    function intersectionMaps(mapA, mapB){
+      const out = [];
+      for(const key of mapA.keys()){
+        if(mapB.has(key)){
+          out.push({ key, a: mapA.get(key), b: mapB.get(key) });
+        }
+      }
+      return out.sort((x,y)=>x.key.localeCompare(y.key));
+    }
+
+    function renderList(items){
+      const ul = $('#resultList');
+      ul.innerHTML = '';
+      if(!items.length){
+        ul.innerHTML = '<li class="empty">Nenhuma correspondência encontrada.</li>';
+        return;
+      }
+      for(const it of items){
+        const li = document.createElement('li');
+        li.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">\
+          <span><b>${escapeHtml(prettyName(it.key))}</b></span>\
+          <span style="color:var(--muted)">GEAP ↔ PAGOS</span>\
+        </div>`;
+        ul.appendChild(li);
+      }
+    }
+
+    function escapeHtml(str){
+      return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[s]));
+    }
+    function prettyName(norm){
+      // capitaliza gentilmente
+      return norm.split(' ').map(w=>w? w[0].toUpperCase()+w.slice(1):'').join(' ');
+    }
+
+    function run(){
+      const geapTxt = $('#geap').value;
+      const pagosTxt = $('#pagos').value;
+      const opts = {
+        dedupe: $('#dedupeGeap').checked, // para GEAP; PAGOS tem sua própria opção, mas usamos só para a lista em si
+        requireTwoTokens: $('#requireTwoTokens').checked,
+        trimParticles: $('#trimParticles').checked
+      };
+      const optsPagos = {
+        dedupe: $('#dedupePagos').checked,
+        requireTwoTokens: $('#requireTwoTokens').checked,
+        trimParticles: $('#trimParticles').checked
+      };
+
+      const mapGeap  = parsePanel(geapTxt, opts);
+      const mapPagos = parsePanel(pagosTxt, optsPagos);
+
+      const inter = intersectionMaps(mapGeap, mapPagos);
+
+      // stats
+      $('#stats').hidden = false;
+      $('#statGeap').textContent = `GEAP: ${mapGeap.size}`;
+      $('#statPagos').textContent = `PAGOS: ${mapPagos.size}`;
+      $('#statInter').textContent = `Correspondências: ${inter.length}`;
+
+      // render & wire filter
+      renderList(inter);
+      $('#filter').value = '';
+      $('#filter').oninput = () => {
+        const q = normFullName($('#filter').value);
+        const filtered = inter.filter(it => it.key.includes(q));
+        renderList(filtered);
+      };
+
+      // copy
+      $('#btnCopy').onclick = () => {
+        const lines = inter.map(it => prettyName(it.key)).join('\n');
+        navigator.clipboard.writeText(lines).then(()=>{
+          flash('#btnCopy');
+        });
+      };
+
+      // csv download
+      $('#btnCsv').onclick = () => {
+        const rows = [['nome']].concat(inter.map(it=>[prettyName(it.key)]));
+        const csv = rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+        const blob = new Blob(["\ufeff"+csv],{type:'text/csv;charset=utf-8;'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'correspondencias_geap_pagos.csv'; a.click();
+        URL.revokeObjectURL(url);
+      };
+    }
+
+    function flash(sel){
+      const el = $(sel);
+      const prev = el.textContent;
+      el.textContent = 'Copiado!';
+      setTimeout(()=>{ el.textContent = prev; }, 900);
+    }
+
+    $('#btnRun').addEventListener('click', run);
+    $('#btnClear').addEventListener('click', () => {
+      $('#geap').value = '';
+      $('#pagos').value = '';
+      $('#resultList').innerHTML = '<li class="empty">Resultados aparecerão aqui após a comparação.</li>';
+      $('#stats').hidden = true;
+      $('#filter').value = '';
+    });
+
+    // Demo opcional (comente se não quiser exemplo)
+    const demoGeap = [
+      'Manoel da Silva Santos',
+      'José Carlos Souza',
+      'Maria Eduarda Pereira',
+      'Ana Paula de Araújo',
+      'Rogério Alves',
+      'João Victor dos Santos'
+    ].join('\n');
+    const demoPagos = [
+      'MANOEL DA SILVA',
+      'Maria Eduarda Pereira',
+      'José Carlos Souza',
+      'Joao Victor Santos',
+      'Fulano Tal'
+    ].join('\n');
+    $('#geap').value = demoGeap;
+    $('#pagos').value = demoPagos;
+  </script>
+</body>
+</html>
